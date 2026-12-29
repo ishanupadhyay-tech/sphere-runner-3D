@@ -6,7 +6,6 @@ body {
     user-select: none;
 }
 
-/* Roblox-Style Auth Modal */
 .auth-overlay {
     position: fixed;
     top: 0;
@@ -76,7 +75,7 @@ body {
     font-size: 16px;
     font-weight: bold;
     border-radius: 6px;
-    cursor: pointer;
+    cursor: scroll;
     transition: transform 0.2s, box-shadow 0.2s;
     box-shadow: 0 4px 15px rgba(255, 0, 127, 0.4);
 }
@@ -90,7 +89,6 @@ body {
     transform: scale(0.98);
 }
 
-/* User Profile HUD */
 #user-hud {
     position: absolute;
     top: 20px;
@@ -107,7 +105,6 @@ body {
     display: none;
 }
 
-/* Lobby Screen UI Panel */
 #lobby-screen {
     position: absolute;
     top: 50%;
@@ -166,7 +163,6 @@ body {
     transform: scale(0.98);
 }
 
-/* Gameplay HUD Panels */
 #score-board {
     position: absolute;
     top: 20px;

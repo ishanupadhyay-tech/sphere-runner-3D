@@ -1,4 +1,3 @@
-// --- GAME STATES & VARIABLES ---
 const STATES = { LOBBY: 'LOBBY', PLAYING: 'PLAYING', GAMEOVER: 'GAMEOVER' };
 let currentState = STATES.LOBBY;
 
@@ -10,17 +9,14 @@ let trackLength = 100;
 let gameSpeed = 0.5;
 let score = 0;
 
-// User Session Variables
 let currentUser = null;
 let userHighScore = 0;
 
-// Upgraded Movement & Velocity Variables
 let playerVelocityX = 0;
 const playerAcceleration = 0.08;
 const playerDamping = 0.75;
 const maxSpeed = 0.3;
 
-// Input Tracking
 const keys = { Left: false, Right: false };
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
@@ -28,11 +24,9 @@ const mouse = new THREE.Vector2();
 const skinColors = [0x00d2ff, 0xff007f, 0x00ffcc, 0xffcc00, 0x9b59b6];
 let colorIndex = 0;
 
-// Reusable bounding boxes to eliminate lag
 const playerBox = new THREE.Box3();
 const obsBox = new THREE.Box3();
 
-// --- AUTHENTICATION & INITIALIZATION SYSTEM ---
 document.addEventListener('DOMContentLoaded', () => {
     const loginBtn = document.getElementById('login-btn');
     const usernameInput = document.getElementById('username-input');
@@ -48,11 +42,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Retrieve user database from localStorage
         let usersDB = JSON.parse(localStorage.getItem('sphere_runner_users')) || {};
 
         if (usersDB[username]) {
-            // Existing Account: Check Password
             if (usersDB[username].password === password) {
                 currentUser = username;
                 userHighScore = usersDB[username].highScore || 0;
@@ -61,7 +53,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 errorMsg.innerText = "Incorrect password for this username.";
             }
         } else {
-            // New Account Registration: Enforce Strict Password Criteria
             const hasCapital = /[A-Z]/.test(password);
             const hasSmall = /[a-z]/.test(password);
             const hasNumber = /[0-9]/.test(password);
@@ -73,7 +64,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Save new user to database
             usersDB[username] = { password: password, highScore: 0 };
             localStorage.setItem('sphere_runner_users', JSON.stringify(usersDB));
 
@@ -95,7 +85,6 @@ function launchLobbySession() {
     init();
 }
 
-// --- 1. SETUP CORE SCENE ---
 function init() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1e1e2f);
@@ -109,7 +98,6 @@ function init() {
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // --- LIGHTS ---
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
     scene.add(ambientLight);
 
@@ -120,7 +108,6 @@ function init() {
     dirLight.shadow.mapSize.height = 512;
     scene.add(dirLight);
 
-    // --- ENVIRONMENT (THE TRACK) ---
     const trackGeo = new THREE.BoxGeometry(trackWidth, 0.5, trackLength);
     const trackMat = new THREE.MeshStandardMaterial({ color: 0x4e54c8, roughness: 0.4 });
     track = new THREE.Mesh(trackGeo, trackMat);
@@ -128,7 +115,6 @@ function init() {
     track.receiveShadow = true;
     scene.add(track);
 
-    // --- PLAYER (SPHERE) ---
     const playerGeo = new THREE.SphereGeometry(0.6, 16, 16);
     const playerMat = new THREE.MeshStandardMaterial({ color: skinColors[colorIndex], roughness: 0.1, metalness: 0.5 });
     player = new THREE.Mesh(playerGeo, playerMat);
@@ -136,16 +122,13 @@ function init() {
     scene.add(player);
     resetPlayerPosition();
 
-    // --- SPAWN OBSTACLES ---
     spawnObstaclesPool();
 
-    // --- EVENT LISTENERS ---
     window.addEventListener('keydown', (e) => handleInputs(e, true));
     window.addEventListener('keyup', (e) => handleInputs(e, false));
     window.addEventListener('resize', onWindowResize);
     window.addEventListener('click', onLobbyClick);
 
-    // Safety fix against ghost inputs
     window.addEventListener('blur', () => {
         keys.Left = false;
         keys.Right = false;
@@ -268,7 +251,6 @@ function animate() {
 
         player.position.x += playerVelocityX;
 
-        // Clean boundary clamping
         const halfWidth = trackWidth / 2 - 0.6;
         if (player.position.x < -halfWidth) {
             player.position.x = -halfWidth;
@@ -296,7 +278,6 @@ function animate() {
                 score += 10;
                 document.getElementById('score').innerText = score;
 
-                // Auto-save high score check
                 if (score > userHighScore) {
                     userHighScore = score;
                     document.getElementById('best-score').innerText = userHighScore;
