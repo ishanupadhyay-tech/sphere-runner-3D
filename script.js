@@ -8,6 +8,9 @@ let trackWidth = 10;
 let trackLength = 100;
 let gameSpeed = 0.5;
 let score = 0;
+let lastSpeedMilestone = 0;
+let gameOverTimeout = null;
+let eventsBound = false;
 
 let currentUser = null;
 let userHighScore = 0;
@@ -27,6 +30,14 @@ let colorIndex = 0;
 const playerBox = new THREE.Box3();
 const obsBox = new THREE.Box3();
 
+function readUsersDB() {
+    try {
+        return JSON.parse(localStorage.getItem('sphere_runner_users')) || {};
+    } catch {
+        return {};
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const loginBtn = document.getElementById('login-btn');
     const usernameInput = document.getElementById('username-input');
@@ -42,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        let usersDB = JSON.parse(localStorage.getItem('sphere_runner_users')) || {};
+        const usersDB = readUsersDB();
 
         if (usersDB[username]) {
             if (usersDB[username].password === password) {
@@ -77,11 +88,11 @@ document.addEventListener('DOMContentLoaded', () => {
 function launchLobbySession() {
     document.getElementById('auth-screen').style.display = 'none';
     document.getElementById('lobby-screen').style.display = 'block';
-    
+
     const userHud = document.getElementById('user-hud');
     userHud.style.display = 'block';
     userHud.innerHTML = `👤 ${currentUser} | Best: <span id="best-score">${userHighScore}</span>`;
-    
+
     init();
 }
 
@@ -124,32 +135,35 @@ function init() {
 
     spawnObstaclesPool();
 
-    window.addEventListener('keydown', (e) => handleInputs(e, true));
-    window.addEventListener('keyup', (e) => handleInputs(e, false));
-    window.addEventListener('resize', onWindowResize);
-    window.addEventListener('click', onLobbyClick);
+    if (!eventsBound) {
+        window.addEventListener('keydown', (e) => handleInputs(e, true));
+        window.addEventListener('keyup', (e) => handleInputs(e, false));
+        window.addEventListener('resize', onWindowResize);
+        window.addEventListener('click', onLobbyClick);
 
-    window.addEventListener('blur', () => {
-        keys.Left = false;
-        keys.Right = false;
-        playerVelocityX = 0;
-    });
-
-    window.addEventListener('touchstart', (e) => {
-        if (currentState !== STATES.PLAYING) return;
-        const touchX = e.touches[0].clientX;
-        keys.Left = touchX < window.innerWidth / 2;
-        keys.Right = touchX >= window.innerWidth / 2;
-    });
-
-    window.addEventListener('touchend', (e) => {
-        if (e.touches.length === 0) {
+        window.addEventListener('blur', () => {
             keys.Left = false;
             keys.Right = false;
-        }
-    });
-    
-    document.getElementById('start-btn').addEventListener('click', startGame);
+            playerVelocityX = 0;
+        });
+
+        window.addEventListener('touchstart', (e) => {
+            if (currentState !== STATES.PLAYING) return;
+            const touchX = e.touches[0].clientX;
+            keys.Left = touchX < window.innerWidth / 2;
+            keys.Right = touchX >= window.innerWidth / 2;
+        });
+
+        window.addEventListener('touchend', (e) => {
+            if (e.touches.length === 0) {
+                keys.Left = false;
+                keys.Right = false;
+            }
+        });
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        eventsBound = true;
+    }
 
     animate();
 }
@@ -199,23 +213,26 @@ function spawnObstaclesPool() {
 
         obstacle.position.set((Math.random() - 0.5) * (trackWidth - 1), size / 2, -30 - i * 15);
         obstacle.castShadow = true;
-        
+
         scene.add(obstacle);
         obstacles.push(obstacle);
     }
 }
 
 function startGame() {
+    clearTimeout(gameOverTimeout);
+    document.getElementById('game-over').style.display = 'none';
     document.getElementById('lobby-screen').style.display = 'none';
     document.getElementById('score-board').style.display = 'block';
-    
+
     score = 0;
+    lastSpeedMilestone = 0;
     gameSpeed = 0.5;
     document.getElementById('score').innerText = score;
     resetPlayerPosition();
     spawnObstaclesPool();
     setGameplayCamera();
-    
+
     currentState = STATES.PLAYING;
 }
 
@@ -237,11 +254,11 @@ function animate() {
     if (currentState === STATES.LOBBY) {
         player.rotation.y += 0.01;
         player.position.y = 0.6 + Math.sin(Date.now() * 0.003) * 0.1;
-        
+
         player.scale.x = THREE.MathUtils.lerp(player.scale.x, 1, 0.1);
         player.scale.y = THREE.MathUtils.lerp(player.scale.y, 1, 0.1);
         player.scale.z = THREE.MathUtils.lerp(player.scale.z, 1, 0.1);
-    } 
+    }
     else if (currentState === STATES.PLAYING) {
         if (keys.Left) playerVelocityX -= playerAcceleration;
         if (keys.Right) playerVelocityX += playerAcceleration;
@@ -282,14 +299,18 @@ function animate() {
                     userHighScore = score;
                     document.getElementById('best-score').innerText = userHighScore;
 
-                    let usersDB = JSON.parse(localStorage.getItem('sphere_runner_users')) || {};
+                    const usersDB = readUsersDB();
                     if (usersDB[currentUser]) {
                         usersDB[currentUser].highScore = userHighScore;
                         localStorage.setItem('sphere_runner_users', JSON.stringify(usersDB));
                     }
                 }
 
-                if (score % 50 === 0) gameSpeed += 0.05;
+                const milestone = Math.floor(score / 50);
+                if (milestone > lastSpeedMilestone) {
+                    gameSpeed += 0.05 * (milestone - lastSpeedMilestone);
+                    lastSpeedMilestone = milestone;
+                }
             }
         });
 
@@ -300,14 +321,16 @@ function animate() {
 }
 
 function triggerGameOver() {
+    if (currentState === STATES.GAMEOVER) return;
     currentState = STATES.GAMEOVER;
     document.getElementById('game-over').style.display = 'block';
-    
-    setTimeout(() => {
+
+    clearTimeout(gameOverTimeout);
+    gameOverTimeout = setTimeout(() => {
         document.getElementById('game-over').style.display = 'none';
         document.getElementById('score-board').style.display = 'none';
         document.getElementById('lobby-screen').style.display = 'block';
-        
+
         setLobbyCamera();
         resetPlayerPosition();
         currentState = STATES.LOBBY;
