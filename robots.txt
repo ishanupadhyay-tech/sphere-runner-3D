@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ishanupadhyay-tech.github.io/sphere-runner-3D/sitemap.xml
+Sitemap: https://ishanupadhyay-tech.github.io/Sphere-Runner-3D/sitemap.xml
